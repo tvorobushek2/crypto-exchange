@@ -1,0 +1,73 @@
+package com.example.cryptoexchange.security;
+
+import com.example.cryptoexchange.controller.OrderController;
+import com.example.cryptoexchange.controller.UserController;
+import com.example.cryptoexchange.service.OrderService;
+import com.example.cryptoexchange.service.UserService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Collections;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(controllers = {UserController.class, OrderController.class})
+@Import(SecurityConfig.class)
+public class SecurityConfigTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private UserService userService;
+
+    @MockBean
+    private OrderService orderService;
+
+    @Test
+    public void testGetUsersIsPublic() throws Exception {
+        when(userService.getAllUsers()).thenReturn(Collections.emptyList());
+        mockMvc.perform(get("/api/users"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    public void testDeleteUserRequiresAdmin() throws Exception {
+        // Без аутентификации — 401
+        mockMvc.perform(delete("/api/users/1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    public void testDeleteUserForbiddenForCustomer() throws Exception {
+        mockMvc.perform(delete("/api/users/1"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    public void testDeleteUserAllowedForAdmin() throws Exception {
+        when(userService.deleteUser(1L)).thenReturn(true);
+        mockMvc.perform(delete("/api/users/1"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser(roles = "MANAGER")
+    public void testCreateUserAllowedForManager() throws Exception {
+        mockMvc.perform(post("/api/users")
+                .contentType("application/json")
+                .content("{\"username\":\"test\",\"email\":\"t@t.com\",\"password\":\"secret123\",\"role\":\"CUSTOMER\",\"walletBalance\":100}"))
+                .andExpect(status().isAnyOf(
+                        org.springframework.http.HttpStatus.OK,
+                        org.springframework.http.HttpStatus.BAD_REQUEST));
+    }
+}

@@ -1,21 +1,31 @@
-## Обработка исключений (Lab 3)
+## Безопасность и логирование (Lab 4)
 
-Реализован пакет `exception` с собственными классами исключений:
-- `UserNotFoundException` — 404 Not Found
-- `UserAlreadyExistsException` — 409 Conflict
-- `InvalidUserDataException` — 400 Bad Request
-- `OrderNotFoundException` — 404 Not Found
-- `InvalidOrderDataException` — 400 Bad Request
-- `InsufficientBalanceException` — 400 Bad Request
+### Spring Security
+Подключена аутентификация через Spring Security (HTTP Basic).
+Пользователи хранятся в таблице `users` PostgreSQL. Пароли хешируются BCrypt.
 
-Глобальный обработчик `GlobalExceptionHandler` (пакет `exception.handler`)
-использует `@RestControllerAdvice` и возвращает единый формат ошибки:
+### Правила доступа к REST API
 
-```json
-{
-  "timestamp": "2026-11-10T14:30:00",
-  "status": 404,
-  "error": "Not Found",
-  "message": "Пользователь с ID 999 не найден. Проверьте правильность ID.",
-  "path": "/api/users/999"
-}
+| Эндпоинт | Метод | Роль |
+|----------|-------|------|
+| `/api/users/**` | GET | Все (включая анонимных) |
+| `/api/orders/**` | GET | Все |
+| `/api/users/**` | POST/PUT | MANAGER, ADMIN |
+| `/api/orders/**` | POST/PUT | MANAGER, ADMIN |
+| `/api/users/**` | DELETE | ADMIN |
+| `/api/orders/**` | DELETE | ADMIN |
+
+### Начальные пользователи (создаются автоматически)
+
+| Email | Пароль | Роль |
+|-------|--------|------|
+| admin@crypto.com | admin123 | ADMIN |
+| manager@crypto.com | manager123 | MANAGER |
+| customer@crypto.com | customer123 | CUSTOMER |
+
+### Логирование
+Настроено через Logback (`logback-spring.xml`).
+- **Консоль**: все сообщения уровня INFO и выше
+- **Файл**: `logs/crypto-exchange.log` с ротацией по дням (хранение 30 дней)
+- **DEBUG** для пакета `com.example.cryptoexchange`
+- **INFO** для Spring Security
